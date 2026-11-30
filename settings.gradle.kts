@@ -17,7 +17,6 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/") { name = "papermc" }
-        maven("https://repo.codemc.org/repository/maven-public/") { name = "codemc" }
         maven("https://repo.rafaelkauwu.me/public/") { name = "rafaelkauwu-public" }
 
         if (includeCore) {
