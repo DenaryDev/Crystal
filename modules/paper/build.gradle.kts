@@ -27,7 +27,7 @@ paper {
     main = "me.denarydev.crystal.paper.PaperPlugin"
     bootstrapper = "me.denarydev.crystal.paper.PaperBootstrap"
 
-    apiVersion = "26.2"
+    apiVersion = "26.3"
 
     serverDependencies {
         register("SkinsRestorer") {
@@ -45,6 +45,7 @@ paper {
 
 extraJavaModuleInfo {
     automaticModule("com.mojang:brigadier", "com.mojang.brigadier")
+    automaticModule("io.papermc.paper:paper-api", "io.papermc.paper.api")
 }
 
 tasks {

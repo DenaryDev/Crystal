@@ -46,7 +46,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build & Publish
-        run: ./gradlew build publish --no-daemon -Dorg.gradle.parallel=true --stacktrace
+        run: ./gradlew build publish --no-daemon --stacktrace
         env:
           ORG_GRADLE_PROJECT_includeCore: true
           ORG_GRADLE_PROJECT_rafaelkauwuUsername: ${{ secrets.DEPLOY_USERNAME }}

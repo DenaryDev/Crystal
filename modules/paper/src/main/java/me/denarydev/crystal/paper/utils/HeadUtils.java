@@ -9,13 +9,15 @@ package me.denarydev.crystal.paper.utils;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
+import me.denarydev.crystal.utils.LRUCache;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -23,10 +25,13 @@ import java.util.regex.Pattern;
 /**
  * Utilities for creating and configuring player head items.
  */
+@NullMarked
 public final class HeadUtils {
 
     // Texture hashes are hex; Base64 texture values always start with "ey"/"ew" (encoded '{'), so they never match
     private static final Pattern TEXTURE_HASH = Pattern.compile("[0-9a-fA-F]+");
+
+    private static final LRUCache<String, ProfileProperty> PROPERTY_CACHE = new LRUCache<>(512);
 
     /**
      * Creates a player head item with the given texture.
@@ -34,7 +39,6 @@ public final class HeadUtils {
      * @param texture the Base64-encoded texture value or texture hash.
      * @return an {@link ItemStack} with the texture applied.
      */
-    @NonNull
     public static ItemStack createHead(final String texture) {
         return createHead(texture, null, 1);
     }
@@ -46,7 +50,6 @@ public final class HeadUtils {
      * @param amount  the stack size (clamped to 1–64).
      * @return an {@link ItemStack} with the texture applied.
      */
-    @NonNull
     public static ItemStack createHead(final String texture, final int amount) {
         return createHead(texture, null, amount);
     }
@@ -58,7 +61,6 @@ public final class HeadUtils {
      * @param signature the Mojang signature for the texture, or {@code null} if unavailable.
      * @return an {@link ItemStack} with the texture applied.
      */
-    @NonNull
     public static ItemStack createHead(final String texture, final String signature) {
         return createHead(texture, signature, 1);
     }
@@ -71,9 +73,8 @@ public final class HeadUtils {
      * @param amount    the stack size (clamped to 1–64).
      * @return an {@link ItemStack} with the texture applied.
      */
-    @NonNull
-    public static ItemStack createHead(@NonNull final String texture, @Nullable final String signature, final int amount) {
-        final ItemStack head = new ItemStack(Material.PLAYER_HEAD, Math.max(Math.min(amount, 64), 1));
+    public static ItemStack createHead(final String texture, @Nullable final String signature, final int amount) {
+        final ItemStack head = new ItemStack(Material.PLAYER_HEAD, Math.clamp(amount, 1, 64));
 
         final SkullMeta meta = (SkullMeta) head.getItemMeta();
         setTexture(meta, texture, signature);
@@ -89,7 +90,7 @@ public final class HeadUtils {
      * @param meta    the skull metadata to modify.
      * @param texture the Base64-encoded texture value or texture hash.
      */
-    public static void setTexture(@NonNull final SkullMeta meta, @NonNull final String texture) {
+    public static void setTexture(final SkullMeta meta, final String texture) {
         setTexture(meta, texture, null);
     }
 
@@ -100,16 +101,21 @@ public final class HeadUtils {
      * @param texture   the Base64-encoded texture value or texture hash.
      * @param signature the Mojang signature for the texture, or {@code null} if unavailable.
      */
-    public static void setTexture(@NonNull final SkullMeta meta, @NonNull final String texture, @Nullable String signature) {
-        final PlayerProfile profile = Bukkit.createProfile(UUID.nameUUIDFromBytes(texture.getBytes()), "CrystalHead");
+    public static void setTexture(final SkullMeta meta, final String texture, @Nullable final String signature) {
+        final UUID profileId = UUID.nameUUIDFromBytes(texture.getBytes(StandardCharsets.UTF_8));
+        final PlayerProfile profile = Bukkit.createProfile(profileId, null);
 
-        if (!TEXTURE_HASH.matcher(texture).matches()) {
+        if (signature != null || !TEXTURE_HASH.matcher(texture).matches()) {
             profile.setProperty(new ProfileProperty("textures", texture, signature));
         } else {
-            final byte[] encodedData = Base64.getEncoder().encode(String.format("{textures:{SKIN:{url:\"https://textures.minecraft.net/texture/%s\"}}}", texture).getBytes());
-            profile.setProperty(new ProfileProperty("textures", new String(encodedData)));
+            profile.setProperty(PROPERTY_CACHE.computeIfAbsent(texture, HeadUtils::fromHash));
         }
 
         meta.setPlayerProfile(profile);
+    }
+
+    private static ProfileProperty fromHash(final String hash) {
+        final String json = "{\"textures\":{\"SKIN\":{\"url\":\"https://textures.minecraft.net/texture/" + hash + "\"}}}";
+        return new ProfileProperty("textures", Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8)));
     }
 }

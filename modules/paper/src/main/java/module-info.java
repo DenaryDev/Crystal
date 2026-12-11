@@ -1,5 +1,5 @@
 module crystal.paper {
-    requires org.bukkit;
+    requires io.papermc.paper.api;
     requires org.jetbrains.annotations;
     requires net.kyori.adventure.api;
     requires net.kyori.adventure.text.minimessage;
