@@ -30,7 +30,7 @@ public final class VelocitySkinProvider extends SkinProvider {
 
     @Override
     public Optional<SkinProperty> playerSkin(@NonNull UUID uuid) {
-        final Optional<Player> opt = proxy.getPlayer(uuid);
+        final Optional<Player> opt = this.proxy.getPlayer(uuid);
         if (opt.isEmpty()) return Optional.empty();
 
         return playerSkin(opt.get());
@@ -38,7 +38,7 @@ public final class VelocitySkinProvider extends SkinProvider {
 
     @Override
     public Optional<SkinProperty> playerSkin(@NonNull String name) {
-        final Optional<Player> opt = proxy.getPlayer(name);
+        final Optional<Player> opt = this.proxy.getPlayer(name);
         if (opt.isEmpty()) return Optional.empty();
 
         return playerSkin(opt.get());

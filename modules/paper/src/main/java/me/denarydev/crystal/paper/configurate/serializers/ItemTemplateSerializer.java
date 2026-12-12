@@ -14,6 +14,7 @@ import io.sapphiremc.lib.configurate.serialize.SerializationException;
 import io.sapphiremc.lib.configurate.serialize.TypeSerializer;
 import me.denarydev.crystal.paper.item.CustomModelData;
 import me.denarydev.crystal.paper.item.ItemTemplate;
+import me.denarydev.crystal.paper.utils.HeadUtils;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -125,8 +126,10 @@ public final class ItemTemplateSerializer implements TypeSerializer<ItemTemplate
         node.node("material").set(template.material());
         if (template.amount() > 1) node.node("amount").set(template.amount());
 
-        if (template.texture() != null) {
-            node.node("texture").set(template.texture());
+        final String texture = template.texture();
+        if (texture != null) {
+            final String hash = HeadUtils.extractTextureHash(texture);
+            node.node("texture").set(hash == null ? texture : hash);
         }
 
         if (template.name() != null) {

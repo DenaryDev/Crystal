@@ -20,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -27,11 +28,18 @@ import java.util.regex.Pattern;
  */
 @NullMarked
 public final class HeadUtils {
-
-    // Texture hashes are hex; Base64 texture values always start with "ey"/"ew" (encoded '{'), so they never match
     private static final Pattern TEXTURE_HASH = Pattern.compile("[0-9a-fA-F]+");
+    private static final Pattern SIMPLE_SKIN = Pattern.compile("""
+        \\s* \\{ \\s* "textures" \\s* : \\s* \\{
+        \\s* "SKIN" \\s* : \\s* \\{
+        \\s* "url" \\s* : \\s* "https?://textures\\.minecraft\\.net/texture/([0-9a-fA-F]+)"
+        \\s* } \\s* } \\s* } \\s*
+        """, Pattern.COMMENTS);
 
     private static final LRUCache<String, ProfileProperty> PROPERTY_CACHE = new LRUCache<>(512);
+
+    private HeadUtils() {
+    }
 
     /**
      * Creates a player head item with the given texture.
@@ -108,13 +116,31 @@ public final class HeadUtils {
         if (signature != null || !TEXTURE_HASH.matcher(texture).matches()) {
             profile.setProperty(new ProfileProperty("textures", texture, signature));
         } else {
-            profile.setProperty(PROPERTY_CACHE.computeIfAbsent(texture, HeadUtils::fromHash));
+            profile.setProperty(PROPERTY_CACHE.computeIfAbsent(texture, HeadUtils::encodeTextureHash));
         }
 
         meta.setPlayerProfile(profile);
     }
 
-    private static ProfileProperty fromHash(final String hash) {
+    /**
+     * Extracts the hash from a Base64 texture value containing only a Minecraft skin URL.
+     *
+     * @param texture the Base64-encoded texture property.
+     * @return the texture hash, or {@code null} if saving only the hash would discard texture data.
+     */
+    public static @Nullable String extractTextureHash(String texture) {
+        final byte[] decoded;
+        try {
+            decoded = Base64.getDecoder().decode(texture);
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+
+        final Matcher matcher = SIMPLE_SKIN.matcher(new String(decoded, StandardCharsets.UTF_8));
+        return matcher.matches() ? matcher.group(1) : null;
+    }
+
+    private static ProfileProperty encodeTextureHash(final String hash) {
         final String json = "{\"textures\":{\"SKIN\":{\"url\":\"https://textures.minecraft.net/texture/" + hash + "\"}}}";
         return new ProfileProperty("textures", Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8)));
     }

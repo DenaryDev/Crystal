@@ -11,11 +11,13 @@ import me.denarydev.crystal.Crystal;
 import me.denarydev.crystal.Platform;
 import me.denarydev.crystal.core.scheduler.CoreScheduler;
 import me.denarydev.crystal.scheduler.Scheduler;
+import org.jetbrains.annotations.ApiStatus;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
 
-public final class CrystalCore extends Crystal {
+@ApiStatus.Internal
+final class CrystalCore extends Crystal {
     private final CorePlugin plugin;
     private final CoreScheduler scheduler = new CoreScheduler();
 
@@ -28,16 +30,16 @@ public final class CrystalCore extends Crystal {
 
     @Override
     public Logger logger() {
-        return plugin.getSLF4JLogger();
+        return this.plugin.getSLF4JLogger();
     }
 
     @Override
     public Path dataFolder() {
-        return plugin.getDataFolder().toPath();
+        return this.plugin.getDataFolder().toPath();
     }
 
     @Override
     public Scheduler scheduler() {
-        return scheduler;
+        return this.scheduler;
     }
 }

@@ -7,8 +7,11 @@
  */
 package me.denarydev.crystal.paper.gui;
 
+import me.denarydev.crystal.Crystal;
+import me.denarydev.crystal.Platform;
 import me.denarydev.crystal.paper.gui.actions.ClickAction;
 import me.denarydev.crystal.paper.listener.InventoryListener;
+import me.denarydev.crystal.scheduler.Scheduler;
 import org.bukkit.Material;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryType;
@@ -19,7 +22,15 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.slf4j.Logger;
+import org.slf4j.event.Level;
+import org.slf4j.event.SubstituteLoggingEvent;
+import org.slf4j.helpers.SubstituteLogger;
 
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,15 +44,21 @@ public class MenuTest {
     };
 
     private ServerMock server;
+    private TestCrystal crystal;
 
     @BeforeEach
     public void setUp() {
         server = MockBukkit.mock();
+        crystal = new TestCrystal();
     }
 
     @AfterEach
     public void tearDown() {
-        MockBukkit.unmock();
+        try {
+            MockBukkit.unmock();
+        } finally {
+            crystal.restore();
+        }
     }
 
     @Test
@@ -51,6 +68,7 @@ public class MenuTest {
             .build();
 
         assertEquals(54, menu.getInventory().getSize());
+        assertEquals(54, menu.size());
         assertTrue(menu.hasItem(0));
         assertTrue(menu.hasItem(53));
     }
@@ -68,12 +86,29 @@ public class MenuTest {
     }
 
     @Test
-    public void addItem_ignoresSlotsOutsideInventory() {
+    public void addItem_logsAndSkipsSlotsOutsideInventory() {
+        final Menu menu = Menu.builder().size(9).build();
+        final ItemStack item = ItemStack.of(Material.STONE);
+        menu.addItem(item, NOOP, 0, -1, 8, 9);
+
+        assertTrue(menu.hasItem(0));
+        assertTrue(menu.hasItem(8));
+        assertEquals(NOOP, menu.action(0));
+        assertEquals(NOOP, menu.action(8));
+        assertEquals(List.of(-1, 9), crystal.events.stream()
+            .filter(event -> event.getLevel() == Level.WARN)
+            .map(event -> event.getArgumentArray()[0])
+            .toList());
+    }
+
+    @Test
+    public void addAction_skipsSlotsOutsideInventory() {
         final Menu menu = Menu.builder().size(9).build();
 
-        menu.addItem(ItemStack.of(Material.STONE), -1, 9, 100);
+        menu.addAction(NOOP, 0, -1, 8, 9);
 
-        assertTrue(menu.getInventory().isEmpty());
+        assertEquals(NOOP, menu.action(0));
+        assertEquals(NOOP, menu.action(8));
     }
 
     @Test
@@ -83,12 +118,43 @@ public class MenuTest {
             .item(ItemStack.of(Material.STONE), NOOP, 1, 2)
             .build();
 
-        menu.removeItem(1, 42);
+        menu.removeItem(1);
 
         assertFalse(menu.hasItem(1));
         assertNull(menu.action(1));
         assertTrue(menu.hasItem(2));
         assertEquals(NOOP, menu.action(2));
+    }
+
+    @Test
+    public void removeItem_skipsSlotsOutsideInventory() {
+        final Menu menu = Menu.builder()
+            .size(9)
+            .item(ItemStack.of(Material.STONE), NOOP, 0, 8)
+            .build();
+
+        menu.removeItem(0, -1, 8, 9);
+
+        assertFalse(menu.hasItem(0));
+        assertFalse(menu.hasItem(8));
+        assertNull(menu.action(0));
+        assertNull(menu.action(8));
+    }
+
+    @Test
+    public void build_skipsInitialItemsAndActionsOutsideInventory() {
+        final Menu menu = Menu.builder()
+            .size(9)
+            .item(ItemStack.of(Material.STONE), -1, 0)
+            .action(NOOP, 8, 9)
+            .build();
+
+        assertTrue(menu.hasItem(0));
+        assertEquals(NOOP, menu.action(8));
+        menu.clear();
+        menu.reset();
+        assertTrue(menu.hasItem(0));
+        assertEquals(NOOP, menu.action(8));
     }
 
     @Test
@@ -98,7 +164,7 @@ public class MenuTest {
             .item(ItemStack.of(Material.STONE), NOOP, 1)
             .build();
 
-        menu.removeAction(1);
+        menu.removeAction(-1, 1, 9);
 
         assertTrue(menu.hasItem(1));
         assertNull(menu.action(1));
@@ -249,5 +315,35 @@ public class MenuTest {
         assertNull(first.viewer());
         assertFalse(first.isOpen());
         assertTrue(second.isOpen());
+    }
+
+    private static final class TestCrystal extends Crystal {
+        private final Crystal previous = Crystal.instance();
+        private final Queue<SubstituteLoggingEvent> events = new ConcurrentLinkedQueue<>();
+        private final Logger logger = new SubstituteLogger("crystal-test", events, false);
+
+        private TestCrystal() {
+            super(Platform.current());
+            setInstance(this);
+        }
+
+        private void restore() {
+            setInstance(previous);
+        }
+
+        @Override
+        public Logger logger() {
+            return logger;
+        }
+
+        @Override
+        public Path dataFolder() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Scheduler scheduler() {
+            throw new UnsupportedOperationException();
+        }
     }
 }

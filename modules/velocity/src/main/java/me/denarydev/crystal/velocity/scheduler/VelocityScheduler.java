@@ -36,11 +36,11 @@ public final class VelocityScheduler implements Scheduler {
 
     @Override
     public Executor async() {
-        return executor;
+        return this.executor;
     }
 
     @Override
     public Executor sync() {
-        return executor;
+        return this.executor;
     }
 }

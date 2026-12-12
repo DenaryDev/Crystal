@@ -27,7 +27,13 @@ public enum Platform {
     /**
      * The custom ProstoCraft Core server core.
      */
-    CORE;
+    CORE,
+
+    /**
+     * The Fabric dedicated server.
+     */
+    FABRIC
+    ;
 
     static Platform current;
 

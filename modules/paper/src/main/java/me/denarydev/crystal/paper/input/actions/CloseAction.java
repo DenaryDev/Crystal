@@ -14,5 +14,10 @@ import me.denarydev.crystal.paper.input.CloseReason;
  */
 @FunctionalInterface
 public interface CloseAction {
+    /**
+     * Handles the end of a chat prompt.
+     *
+     * @param reason the reason the prompt closed.
+     */
     void onClose(CloseReason reason);
 }

@@ -10,6 +10,7 @@ package me.denarydev.crystal.paper.configurate.serializers;
 import io.sapphiremc.lib.configurate.BasicConfigurationNode;
 import io.sapphiremc.lib.configurate.ConfigurationNode;
 import io.sapphiremc.lib.configurate.serialize.SerializationException;
+import me.denarydev.crystal.paper.item.ItemTemplate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -25,6 +26,8 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -367,6 +370,32 @@ public class SerializersTest {
         assertInstanceOf(SkullMeta.class, item.getItemMeta());
         SkullMeta meta = (SkullMeta) item.getItemMeta();
         assertNotNull(meta.getPlayerProfile());
+
+        final ConfigurationNode saved = BasicConfigurationNode.root();
+        serializer.serialize(ItemStack.class, item, saved);
+        assertEquals("45984fcbce07000bb8cfcddd7465327b4bc1343ca755fd87f91cc85e43ef26cf", saved.node("texture").getString());
+    }
+
+    @Test
+    public void itemTemplateWritesHashOnlyForSimpleTexturePayload() throws SerializationException {
+        final ItemTemplateSerializer serializer = new ItemTemplateSerializer();
+        final ConfigurationNode node = BasicConfigurationNode.root();
+        final String simple = """
+            { "textures": { "SKIN": { "url": "https://textures.minecraft.net/texture/abc123" } } }
+            """;
+        final String withModel = """
+            { "textures": { "SKIN": { "url": "https://textures.minecraft.net/texture/abc123", "metadata": { "model": "slim" } } } }
+            """;
+
+        final String simplePayload = Base64.getEncoder().encodeToString(simple.getBytes(StandardCharsets.UTF_8));
+        final String modelPayload = Base64.getEncoder().encodeToString(withModel.getBytes(StandardCharsets.UTF_8));
+        final ItemTemplate simpleTemplate = ItemTemplate.builder(Material.PLAYER_HEAD).texture(simplePayload).build();
+        final ItemTemplate modelTemplate = ItemTemplate.builder(Material.PLAYER_HEAD).texture(modelPayload).build();
+
+        serializer.serialize(ItemTemplate.class, simpleTemplate, node);
+        assertEquals("abc123", node.node("texture").getString());
+        serializer.serialize(ItemTemplate.class, modelTemplate, node);
+        assertEquals(modelPayload, node.node("texture").getString());
     }
 
     @Test

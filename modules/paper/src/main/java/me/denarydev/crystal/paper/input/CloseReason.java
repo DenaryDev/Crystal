@@ -16,7 +16,7 @@ public enum CloseReason {
      */
     SUCCESS,
     /**
-     * The prompt was cancelled by the player.
+     * The prompt was canceled, replaced, or closed when the player disconnected.
      */
     CANCELLED,
     /**

@@ -8,7 +8,9 @@
 package me.denarydev.crystal.paper.item;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import com.google.common.base.Preconditions;
+import me.denarydev.crystal.paper.utils.HeadUtils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -112,10 +114,7 @@ public final class ItemTemplate {
         if (meta instanceof SkullMeta head) {
             final PlayerProfile profile = head.getPlayerProfile();
             if (profile != null) {
-                final URL skin = profile.getTextures().getSkin();
-                if (skin != null) {
-                    builder.texture(skin.toExternalForm().substring(39));
-                }
+                builder.texture(readTexture(profile));
             }
         }
 
@@ -151,6 +150,20 @@ public final class ItemTemplate {
         }
 
         return builder.build();
+    }
+
+    private static @Nullable String readTexture(PlayerProfile profile) {
+        for (ProfileProperty property : profile.getProperties()) {
+            if (property.getName().equals("textures")) {
+                final String value = property.getValue();
+                final String hash = property.isSigned() ? null : HeadUtils.extractTextureHash(value);
+                return hash == null ? value : hash;
+            }
+        }
+
+        final URL skin = profile.getTextures().getSkin();
+        final String prefix = "/texture/";
+        return skin != null && skin.getPath().startsWith(prefix) ? skin.getPath().substring(prefix.length()) : null;
     }
 
     /**

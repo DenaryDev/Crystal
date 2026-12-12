@@ -132,7 +132,8 @@ public final class ItemBuilder {
      */
     public ItemBuilder amount(int amount) {
         Preconditions.checkArgument(amount > 0, "amount less than 1");
-        Preconditions.checkArgument(amount <= 64, "amount greater than 64");
+        final int maxStackSize = this.itemStack.getMaxStackSize();
+        Preconditions.checkArgument(amount <= maxStackSize, "amount greater than " + maxStackSize);
 
         this.itemStack.setAmount(amount);
 
@@ -231,27 +232,6 @@ public final class ItemBuilder {
 
     /**
      * Appends the given {@link Component}s to the end of the existing lore.
-     * <p>
-     * If the item has no lore yet, the lines become the lore.
-     * Unlike vanilla, lore lines are not italic unless the italic decoration is explicitly set.
-     *
-     * @param lines the lore lines to append.
-     */
-    public ItemBuilder appendLore(@NonNull List<? extends Component> lines) {
-        return editMeta(meta -> {
-            final List<Component> current = meta.lore();
-            final List<Component> lore = current == null ? new ArrayList<>(lines.size()) : new ArrayList<>(current);
-
-            for (Component line : lines) {
-                lore.add(withoutDefaultItalic(line));
-            }
-
-            meta.lore(lore);
-        });
-    }
-
-    /**
-     * Appends the given {@link Component}s to the end of the existing lore.
      *
      * @param lines the lore lines to append.
      * @see #appendLore(List)
@@ -281,6 +261,27 @@ public final class ItemBuilder {
      */
     public ItemBuilder appendLorePlain(@NonNull List<String> lines) {
         return appendLore(lines.stream().map(Component::text).toList());
+    }
+
+    /**
+     * Appends the given {@link Component}s to the end of the existing lore.
+     * <p>
+     * If the item has no lore yet, the lines become the lore.
+     * Unlike vanilla, lore lines are not italic unless the italic decoration is explicitly set.
+     *
+     * @param lines the lore lines to append.
+     */
+    public ItemBuilder appendLore(@NonNull List<? extends Component> lines) {
+        return editMeta(meta -> {
+            final List<Component> current = meta.lore();
+            final List<Component> lore = current == null ? new ArrayList<>(lines.size()) : new ArrayList<>(current);
+
+            for (Component line : lines) {
+                lore.add(withoutDefaultItalic(line));
+            }
+
+            meta.lore(lore);
+        });
     }
 
     //endregion
@@ -482,7 +483,6 @@ public final class ItemBuilder {
      */
     public ItemBuilder enchantments(@NonNull Enchantment... enchantments) {
         final Map<Enchantment, Integer> map = new HashMap<>();
-
         for (Enchantment enchantment : enchantments) {
             map.putIfAbsent(enchantment, 1);
         }

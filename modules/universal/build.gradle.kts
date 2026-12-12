@@ -15,6 +15,7 @@ dependencies {
 
     implementation(project(":crystal-paper"))
     implementation(project(":crystal-velocity"))
+    implementation(project(":crystal-fabric"))
 }
 
 tasks {

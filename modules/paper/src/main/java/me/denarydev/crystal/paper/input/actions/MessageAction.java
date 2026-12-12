@@ -12,5 +12,10 @@ package me.denarydev.crystal.paper.input.actions;
  */
 @FunctionalInterface
 public interface MessageAction {
+    /**
+     * Handles the reply captured by a chat prompt.
+     *
+     * @param message the reply text.
+     */
     void onMessage(String message);
 }

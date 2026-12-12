@@ -17,7 +17,7 @@ import org.slf4j.Logger;
 import java.nio.file.Path;
 
 @ApiStatus.Internal
-public final class CrystalPaper extends Crystal {
+final class CrystalPaper extends Crystal {
     private final PaperPlugin plugin;
     private final PaperScheduler scheduler;
 
@@ -31,16 +31,16 @@ public final class CrystalPaper extends Crystal {
 
     @Override
     public Logger logger() {
-        return plugin.getSLF4JLogger();
+        return this.plugin.getSLF4JLogger();
     }
 
     @Override
     public Path dataFolder() {
-        return plugin.getDataPath();
+        return this.plugin.getDataPath();
     }
 
     @Override
     public Scheduler scheduler() {
-        return scheduler;
+        return this.scheduler;
     }
 }

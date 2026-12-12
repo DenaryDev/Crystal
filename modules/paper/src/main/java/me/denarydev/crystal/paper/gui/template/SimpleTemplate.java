@@ -91,6 +91,7 @@ public final class SimpleTemplate extends Template {
          * Ignored if an inventory type is set via {@link Builder#type(InventoryType)}.
          *
          * @param size the number of slots.
+         * @throws IllegalArgumentException if the size is outside the supported range or is not a multiple of nine.
          */
         public Builder size(int size) {
             Preconditions.checkArgument(size % 9 == 0, "size must be multiple of 9");
@@ -135,12 +136,12 @@ public final class SimpleTemplate extends Template {
         }
 
         /**
-         * Places an item in the given slot(s).
+         * Assigns an item to each given slot.
          * <p>
          * Overwrites any item already set in the specified slots.
          *
-         * @param item  the item to place.
-         * @param slots the slot or slots to place it in.
+         * @param item  the item to display.
+         * @param slots the zero-based slot indices.
          */
         public Builder item(@NonNull ItemStack item, int... slots) {
             Preconditions.checkArgument(slots.length > 0, "you must specify at least one slot");
@@ -153,9 +154,9 @@ public final class SimpleTemplate extends Template {
         }
 
         /**
-         * Adds all given items to this builder.
+         * Adds or replaces items at the given slot indices.
          *
-         * @param items a map of slot indices to items.
+         * @param items the items keyed by zero-based slot index.
          */
         public Builder items(Map<Integer, ItemStack> items) {
             this.items.putAll(items);

@@ -27,7 +27,7 @@ public final class PaperPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        crystal.enable();
+        this.crystal.enable();
 
         final PluginManager manager = getServer().getPluginManager();
         manager.registerEvents(new InventoryListener(), this);
@@ -56,6 +56,6 @@ public final class PaperPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        crystal.disable();
+        this.crystal.disable();
     }
 }

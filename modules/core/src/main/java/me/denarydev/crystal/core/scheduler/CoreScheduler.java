@@ -27,11 +27,11 @@ public final class CoreScheduler implements Scheduler {
 
     @Override
     public Executor async() {
-        return async;
+        return this.async;
     }
 
     @Override
     public Executor sync() {
-        return sync;
+        return this.sync;
     }
 }

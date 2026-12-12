@@ -8,6 +8,7 @@
 package me.denarydev.crystal.paper.gui;
 
 import com.google.common.base.Preconditions;
+import me.denarydev.crystal.Crystal;
 import me.denarydev.crystal.paper.gui.actions.ClickAction;
 import me.denarydev.crystal.paper.gui.actions.CloseAction;
 import me.denarydev.crystal.paper.gui.template.SimpleTemplate;
@@ -26,7 +27,6 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -35,6 +35,7 @@ import java.util.Map;
  * <p>
  * Use {@link Menu#builder()} to create a menu from scratch,
  * or {@link Menu#builder(Template)} to create a menu from a template.
+ * Menu updates skip out-of-range slots and log a warning for each skipped slot.
  */
 public class Menu implements InventoryHolder {
 
@@ -53,11 +54,14 @@ public class Menu implements InventoryHolder {
     private boolean reopening;
 
     @ApiStatus.Internal
-    Menu(Template template, Map<Integer, ClickAction> actions, @Nullable CloseAction closeAction) {
+    private Menu(Template template, Map<Integer, ClickAction> actions, @Nullable CloseAction closeAction) {
         this.template = template;
-        this.initialActions = Collections.unmodifiableMap(new HashMap<>(actions));
-        this.closeAction = closeAction;
         this.inventory = setupBukkitInventory(template);
+
+        final Map<Integer, ClickAction> validActions = new HashMap<>(actions);
+        validActions.keySet().removeIf(slot -> !checkMutationSlot(slot, "setting an initial action"));
+        this.initialActions = Map.copyOf(validActions);
+        this.closeAction = closeAction;
 
         reset();
     }
@@ -94,6 +98,10 @@ public class Menu implements InventoryHolder {
         return template;
     }
 
+    public int size() {
+        return inventory.getSize();
+    }
+
     /**
      * Returns the player currently viewing this menu,
      * or {@code null} if the menu is not open.
@@ -112,7 +120,9 @@ public class Menu implements InventoryHolder {
      * @return {@code true} if the slot contains an item; {@code false} otherwise.
      */
     public boolean hasItem(int slot) {
-        return inventory.getItem(slot) != null;
+        final ItemStack item = inventory.getItem(checkSlot(slot));
+
+        return item != null && !item.isEmpty();
     }
 
     /**
@@ -123,7 +133,7 @@ public class Menu implements InventoryHolder {
      */
     @Nullable
     public ClickAction action(int slot) {
-        return clickActions.get(slot);
+        return clickActions.get(checkSlot(slot));
     }
 
     /**
@@ -135,7 +145,7 @@ public class Menu implements InventoryHolder {
      * @param slots the slot or slots to place it in.
      */
     public void addItem(@NonNull ItemStack item, int... slots) {
-        addItemInternal(item, slots);
+        addItem(item, null, slots);
     }
 
     /**
@@ -148,8 +158,13 @@ public class Menu implements InventoryHolder {
      * @param slots  the slot or slots to place it in.
      */
     public void addItem(@NonNull ItemStack item, @Nullable ClickAction action, int... slots) {
-        addItemInternal(item, slots);
-        addActionInternal(action, slots);
+        final ClickAction itemAction = item.isEmpty() ? null : action;
+        for (int slot : slots) {
+            if (checkMutationSlot(slot, "setting an item")) {
+                inventory.setItem(slot, item);
+                setAction(slot, itemAction);
+            }
+        }
     }
 
     /**
@@ -161,36 +176,39 @@ public class Menu implements InventoryHolder {
      * @param slots  the slot or slots to register the action for.
      */
     public void addAction(@Nullable ClickAction action, int... slots) {
-        addActionInternal(action, slots);
+        final String operation = action == null ? "clearing an action" : "setting an action";
+        for (int slot : slots) {
+            if (checkMutationSlot(slot, operation)) {
+                setAction(slot, action);
+            }
+        }
     }
 
     /**
-     * Removes the item and the click action from the given slot(s).
+     * Clears the given slots and their click actions.
      *
-     * @param slots the slot or slots to clear.
+     * @param slots the zero-based slot indices.
      */
     public void removeItem(int... slots) {
         for (int slot : slots) {
-            if (!isValidSlot(slot)) continue;
-
-            inventory.setItem(slot, null);
-            clickActions.remove(slot);
+            if (checkMutationSlot(slot, "clearing an item")) {
+                inventory.setItem(slot, null);
+                clickActions.remove(slot);
+            }
         }
     }
 
     /**
-     * Removes the click action from the given slot(s), leaving the item in place.
+     * Clears the click actions for the given slots.
      *
-     * @param slots the slot or slots to remove the action from.
+     * @param slots the zero-based slot indices.
      */
     public void removeAction(int... slots) {
-        for (int slot : slots) {
-            clickActions.remove(slot);
-        }
+        addAction(null, slots);
     }
 
     /**
-     * Removes all items and click actions from the menu.
+     * Clears all items and click actions.
      * <p>
      * Use {@link #reset()} to restore the items and actions the menu was created with.
      */
@@ -200,14 +218,13 @@ public class Menu implements InventoryHolder {
     }
 
     /**
-     * Clears the menu and restores the items from the template
-     * and the click actions the menu was built with.
+     * Restores the items from the template and the initial click actions from the builder.
      */
     public void reset() {
         clear();
 
-        template.items().forEach((slot, item) -> addItemInternal(item, slot));
-        initialActions.forEach((slot, action) -> addActionInternal(action, slot));
+        template.items().forEach((slot, item) -> addItem(item, slot));
+        clickActions.putAll(initialActions);
     }
 
     /**
@@ -298,22 +315,25 @@ public class Menu implements InventoryHolder {
         }
     }
 
-    private boolean isValidSlot(int slot) {
-        return slot >= 0 && slot < inventory.getSize();
+    private int checkSlot(int slot) {
+        Preconditions.checkElementIndex(slot, size(), "The item slot index must be in the range [0, %s]".formatted(size()));
+        return slot;
     }
 
-    private void addItemInternal(ItemStack item, int... slots) {
-        for (int slot : slots) {
-            if (!isValidSlot(slot)) continue;
-
-            inventory.setItem(slot, item);
+    private boolean checkMutationSlot(int slot, String operation) {
+        final int size = size();
+        if (slot >= 0 && slot < size) {
+            return true;
         }
+
+        Crystal.instance().logger().warn("Skipping invalid slot {} while {} in a menu with {} slots", slot, operation, size);
+        return false;
     }
 
-    private void addActionInternal(ClickAction action, int... slots) {
-        for (int slot : slots) {
-            if (!isValidSlot(slot)) continue;
-
+    private void setAction(int slot, @Nullable ClickAction action) {
+        if (action == null) {
+            clickActions.remove(slot);
+        } else {
             clickActions.put(slot, action);
         }
     }

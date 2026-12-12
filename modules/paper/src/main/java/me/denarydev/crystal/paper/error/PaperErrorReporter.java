@@ -8,6 +8,7 @@
 package me.denarydev.crystal.paper.error;
 
 import me.denarydev.crystal.Crystal;
+import me.denarydev.crystal.config.internal.MessagesConfig;
 import me.denarydev.crystal.error.ErrorReporter;
 import me.denarydev.crystal.random.StringGenerator;
 import net.kyori.adventure.text.Component;
@@ -86,12 +87,13 @@ public final class PaperErrorReporter implements ErrorReporter<Player> {
         }
 
         {
+            final Crystal crystal = Crystal.instance();
+            final MessagesConfig.Errors messages = crystal.messages().errors();
+
+            final Component hover = MiniMessage.miniMessage().deserialize(messages.errorCodeHover());
             final Component playerMessage = MiniMessage.miniMessage().deserialize(
-                Crystal.instance().messages().errors().errorWithCode(),
-                Placeholder.unparsed("code", errorCode)
-            ).hoverEvent(HoverEvent.showText(MiniMessage.miniMessage().deserialize(
-                    Crystal.instance().messages().errors().errorCodeHover()
-                ))
+                messages.errorWithCode(), Placeholder.unparsed("code", errorCode)
+            ).hoverEvent(HoverEvent.showText(hover)
             ).clickEvent(ClickEvent.copyToClipboard(errorCode));
 
             target.sendMessage(playerMessage);

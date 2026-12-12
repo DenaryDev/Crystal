@@ -3,7 +3,13 @@
 paper = "26.3.build.+"
 velocity = "4.3.1"
 core = "1.3.0-SNAPSHOT"
-adventure = "5.2.0" # Tests only, matches the version shipped by the platforms above
+adventure = "5.2.0" # Tests only, matches the version shipped by Paper and Velocity
+
+# Fabric
+minecraft = "26.3"
+fabric-loader = "0.19.5"
+fabric-api = "0.161.0+26.3"
+adventure-platform-mod = "7.2.0"
 
 # Configs
 configurate = "4.3.0-DEV-SNAPSHOT" # Version from our repository with YAML comment support
@@ -41,8 +47,18 @@ run-task = "3.1.0"
 paper = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
 velocity = { module = "com.velocitypowered:velocity-api", version.ref = "velocity" }
 core = { module = "ru.prostocraft.core:core", version.ref = "core" }
+
+# Adventure
 adventure-minimessage = { module = "net.kyori:adventure-text-minimessage", version.ref = "adventure" }
+adventure-gson = { module = "net.kyori:adventure-text-serializer-gson", version.ref = "adventure" }
 adventure-legacy = { module = "net.kyori:adventure-text-serializer-legacy", version.ref = "adventure" }
+
+# Fabric
+minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
+fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
+fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api" }
+adventure-platform-fabric = { module = "net.kyori:adventure-platform-fabric", version.ref = "adventure-platform-mod" }
+adventure-platform-mod-shared = { module = "net.kyori:adventure-platform-mod-shared", version.ref = "adventure-platform-mod" }
 
 # Configs
 configurate-core = { module = "io.sapphiremc.lib:configurate-core", version.ref = "configurate" }

@@ -1,10 +1,18 @@
 pluginManagement {
     includeBuild("build-logic")
+
+    repositories {
+        maven("https://maven.fabricmc.net/") { name = "Fabric" }
+        gradlePluginPortal()
+    }
 }
 
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+    id("net.fabricmc.fabric-loom") version "1.18.4" apply false
 }
+
+apply<net.fabricmc.loom.LoomRepositoryPlugin>()
 
 rootProject.name = "crystal"
 
@@ -30,6 +38,7 @@ dependencyResolutionManagement {
 
 submodule("common")
 submodule("paper")
+submodule("fabric")
 submodule("velocity")
 
 if (includeCore) {

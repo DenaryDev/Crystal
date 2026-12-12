@@ -26,6 +26,6 @@ public final class PaperBootstrap implements PluginBootstrap {
 
     @Override
     public void bootstrap(final @NonNull BootstrapContext context) {
-        // Nothing to do: Crystal is initialised in PaperPlugin#onEnable.
+        // Nothing to do: Crystal is initialized in PaperPlugin#onEnable.
     }
 }

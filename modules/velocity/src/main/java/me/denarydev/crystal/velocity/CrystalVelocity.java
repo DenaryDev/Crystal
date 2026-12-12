@@ -17,7 +17,7 @@ import org.slf4j.Logger;
 import java.nio.file.Path;
 
 @ApiStatus.Internal
-public final class CrystalVelocity extends Crystal {
+final class CrystalVelocity extends Crystal {
     private final VelocityPlugin plugin;
     private final VelocityScheduler scheduler;
 
@@ -31,16 +31,16 @@ public final class CrystalVelocity extends Crystal {
 
     @Override
     public Logger logger() {
-        return plugin.logger();
+        return this.plugin.logger();
     }
 
     @Override
     public Path dataFolder() {
-        return plugin.dataFolder();
+        return this.plugin.dataFolder();
     }
 
     @Override
     public Scheduler scheduler() {
-        return scheduler;
+        return this.scheduler;
     }
 }

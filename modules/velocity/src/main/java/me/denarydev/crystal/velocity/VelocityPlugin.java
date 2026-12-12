@@ -54,24 +54,24 @@ public final class VelocityPlugin {
 
     @Subscribe
     private void onProxyInitialization(ProxyInitializeEvent event) {
-        crystal.enable();
+        this.crystal.enable();
 
-        if (proxy.getPluginManager().isLoaded("skinsrestorer")) {
+        if (this.proxy.getPluginManager().isLoaded("skinsrestorer")) {
             SkinProvider.use(new SkinsRestorerSkinProvider(
-                name -> proxy.getPlayer(name).map(Player::getUniqueId),
-                uuid -> proxy.getPlayer(uuid).map(Player::getUsername),
-                proxy.getConfiguration().isOnlineMode(),
+                name -> this.proxy.getPlayer(name).map(Player::getUniqueId),
+                uuid -> this.proxy.getPlayer(uuid).map(Player::getUsername),
+                this.proxy.getConfiguration().isOnlineMode(),
                 Player.class,
-                proxy::getPlayer
+                this.proxy::getPlayer
             ));
         } else {
-            SkinProvider.use(new VelocitySkinProvider(proxy));
+            SkinProvider.use(new VelocitySkinProvider(this.proxy));
         }
     }
 
     @Subscribe
     private void onProxyShutdown(ProxyShutdownEvent event) {
-        crystal.disable();
+        this.crystal.disable();
     }
 
     public ProxyServer proxy() {

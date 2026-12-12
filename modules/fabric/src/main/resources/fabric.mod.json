@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "crystal",
+  "version": "${version}",
+  "name": "Crystal",
+  "environment": "server",
+  "entrypoints": {
+    "server": ["me.denarydev.crystal.fabric.FabricMod"]
+  },
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "fabric-api": ">=${api}",
+    "adventure-platform-fabric": ">=${adventure}",
+    "minecraft": "${minecraft}",
+    "java": ">=25"
+  },
+  "suggests": {
+    "skinsrestorer": "*"
+  }
+}

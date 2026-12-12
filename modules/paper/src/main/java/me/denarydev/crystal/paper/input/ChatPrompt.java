@@ -7,8 +7,10 @@
  */
 package me.denarydev.crystal.paper.input;
 
+import com.google.common.base.Preconditions;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import me.denarydev.crystal.Crystal;
 import me.denarydev.crystal.paper.input.actions.CloseAction;
 import me.denarydev.crystal.paper.input.actions.MessageAction;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -18,15 +20,22 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Prompts a player to type a response in chat.
  */
+@NullMarked
 public final class ChatPrompt {
+    private static final Map<UUID, ChatPrompt> ACTIVE = new HashMap<>();
 
     private final Plugin plugin;
     private final Player player;
@@ -43,14 +52,20 @@ public final class ChatPrompt {
     private boolean closed = false;
 
     /**
-     * Opens a chat input prompt for the given player.
+     * Starts listening for the player's next chat reply and cancels any active prompt for that player.
      *
      * @param plugin the owning plugin.
-     * @param player the player to prompt.
-     * @param action the action to run when the player responds.
+     * @param player the player whose reply to capture.
+     * @param action the action to execute for a reply.
      */
     public static ChatPrompt show(Plugin plugin, Player player, MessageAction action) {
-        return new ChatPrompt(plugin, player, action);
+        final ChatPrompt prompt = new ChatPrompt(plugin, player, action);
+        final ChatPrompt previous = ACTIVE.put(player.getUniqueId(), prompt);
+        if (previous != null) {
+            previous.close(CloseReason.CANCELLED);
+        }
+
+        return prompt;
     }
 
     @ApiStatus.Internal
@@ -68,7 +83,7 @@ public final class ChatPrompt {
      *
      * @param action the close action.
      */
-    public ChatPrompt closeAction(@NonNull CloseAction action) {
+    public ChatPrompt closeAction(CloseAction action) {
         this.closeAction = action;
 
         return this;
@@ -79,7 +94,7 @@ public final class ChatPrompt {
      *
      * @param word the cancel word.
      */
-    public ChatPrompt cancelWord(@NonNull String word) {
+    public ChatPrompt cancelWord(String word) {
         this.cancelWord = word;
 
         return this;
@@ -91,12 +106,12 @@ public final class ChatPrompt {
      * When the timeout expires, the prompt closes with {@link CloseReason#TIMEOUT}.
      *
      * @param timeout the timeout duration in ticks.
+     * @throws IllegalArgumentException if the timeout is less than one tick.
      */
     public ChatPrompt timeout(long timeout) {
-        this.timeoutTask = Bukkit.getGlobalRegionScheduler().runDelayed(plugin, task -> {
-            close(CloseReason.TIMEOUT);
-            HandlerList.unregisterAll(this.listener);
-        }, timeout);
+        Preconditions.checkArgument(timeout > 0, "Timeout must be positive");
+
+        this.timeoutTask = Bukkit.getGlobalRegionScheduler().runDelayed(plugin, _ -> close(CloseReason.TIMEOUT), timeout);
 
         return this;
     }
@@ -110,10 +125,62 @@ public final class ChatPrompt {
         return closed;
     }
 
+    private void answer(String message) {
+        if (!detach()) {
+            return;
+        }
+
+        if (timeoutTask != null) {
+            timeoutTask.cancel();
+        }
+
+        player.sendPlainMessage("» " + message);
+        if (message.equalsIgnoreCase(cancelWord)) {
+            notifyClosed(CloseReason.CANCELLED);
+            return;
+        }
+
+        try {
+            messageAction.onMessage(message);
+        } catch (RuntimeException exception) {
+            Crystal.instance().logger().error("Failed to process chat prompt answer from {}", player.getName(), exception);
+            notifyClosed(CloseReason.ERROR);
+            return;
+        }
+
+        notifyClosed(CloseReason.SUCCESS);
+    }
+
     @ApiStatus.Internal
     private void close(CloseReason reason) {
-        if (closeAction != null) {
-            Bukkit.getGlobalRegionScheduler().run(plugin, task -> closeAction.onClose(reason));
+        if (detach()) {
+            notifyClosed(reason);
+        }
+    }
+
+    @ApiStatus.Internal
+    private boolean detach() {
+        if (closed) {
+            return false;
+        }
+
+        closed = true;
+        ACTIVE.remove(player.getUniqueId(), this);
+        HandlerList.unregisterAll(listener);
+
+        return true;
+    }
+
+    @ApiStatus.Internal
+    private void notifyClosed(CloseReason reason) {
+        if (closeAction == null) {
+            return;
+        }
+
+        try {
+            Bukkit.getGlobalRegionScheduler().run(plugin, _ -> closeAction.onClose(reason));
+        } catch (RuntimeException exception) {
+            Crystal.instance().logger().error("Failed to close chat prompt for {}", player.getName(), exception);
         }
     }
 
@@ -127,28 +194,25 @@ public final class ChatPrompt {
                 return;
             }
 
+            if (!prompt.detach()) {
+                return;
+            }
+
             event.setCancelled(true);
-            prompt.closed = true;
 
             final String message = PlainTextComponentSerializer.plainText().serialize(event.originalMessage());
             player.sendPlainMessage("» " + message);
+        }
 
-            if (!message.equalsIgnoreCase(prompt.cancelWord)) {
-                try {
-                    prompt.messageAction.onMessage(message);
-                    prompt.close(CloseReason.SUCCESS);
-                } catch (Throwable t) {
-                    prompt.plugin.getSLF4JLogger().error("Failed to process chat prompt answer from {}", player.getName(), t);
-                    prompt.close(CloseReason.ERROR);
-                }
-            } else {
-                prompt.close(CloseReason.CANCELLED);
+        @EventHandler
+        private void onQuit(PlayerQuitEvent event) {
+            final Player player = event.getPlayer();
+
+            if (!player.getUniqueId().equals(prompt.player.getUniqueId())) {
+                return;
             }
 
-            HandlerList.unregisterAll(this);
-            if (prompt.timeoutTask != null) {
-                prompt.timeoutTask.cancel();
-            }
+            prompt.close(CloseReason.CANCELLED);
         }
     }
 }
