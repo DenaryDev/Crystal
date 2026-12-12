@@ -10,6 +10,7 @@ package me.denarydev.crystal.paper.item;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import com.google.common.base.Preconditions;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import me.denarydev.crystal.paper.utils.HeadUtils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -42,7 +43,7 @@ import java.util.function.UnaryOperator;
  * Unlike a deserialized {@link ItemStack}, a template is turned into an item every time
  * {@link #build} is called, so per-player text such as PlaceholderAPI placeholders or
  * {@code <player>} tags can be substituted on each build. The configuration format is the
- * same as for {@link ItemStack}: {@code material}, {@code amount}, {@code texture},
+ * same as for {@link ItemStack}: {@code material}, {@code amount}, {@code max-stack-size}, {@code texture},
  * {@code name}, {@code lore}, {@code flags}, {@code enchants}, {@code unbreakable},
  * {@code damage}, {@code glow}, {@code custom-model-data} and {@code item-model}.
  * <p>
@@ -53,6 +54,9 @@ public final class ItemTemplate {
 
     private final Material material;
     private final int amount;
+    @Nullable
+    private final Integer maxStackSize;
+    private final boolean removeDurabilityForStacking;
     @Nullable
     private final String texture;
     @Nullable
@@ -72,6 +76,8 @@ public final class ItemTemplate {
     private ItemTemplate(Builder builder) {
         this.material = builder.material;
         this.amount = builder.amount;
+        this.maxStackSize = builder.maxStackSize;
+        this.removeDurabilityForStacking = builder.removeDurabilityForStacking;
         this.texture = builder.texture;
         this.name = builder.name;
         this.lore = List.copyOf(builder.lore);
@@ -104,6 +110,10 @@ public final class ItemTemplate {
      */
     public static ItemTemplate of(@NonNull ItemStack item) {
         final Builder builder = builder(item.getType()).amount(item.getAmount());
+        final int maxStackSize = item.getMaxStackSize();
+        if (maxStackSize != item.getType().getMaxStackSize()) {
+            builder.maxStackSize(maxStackSize);
+        }
 
         if (!item.hasItemMeta()) {
             return builder.build();
@@ -194,6 +204,14 @@ public final class ItemTemplate {
      */
     public int amount() {
         return amount;
+    }
+
+    /**
+     * Returns the explicit stack limit, or {@code null} to determine it when building the item.
+     */
+    @Nullable
+    public Integer maxStackSize() {
+        return maxStackSize;
     }
 
     /**
@@ -311,11 +329,24 @@ public final class ItemTemplate {
      * @param resolvers    extra tag resolvers for the name and lore.
      */
     public ItemStack build(@NonNull UnaryOperator<String> preprocessor, @NonNull TagResolver... resolvers) {
-        final ItemBuilder builder = texture != null
-            ? ItemBuilder.playerHead(texture)
-            : ItemBuilder.fromMaterial(material);
+        final boolean removeDurability = removeDurabilityForStacking && maxStackSize != null && maxStackSize > 1;
+        final ItemBuilder builder;
+        if (texture != null) {
+            builder = ItemBuilder.playerHead(texture);
+        } else if (removeDurability) {
+            final ItemStack stack = ItemStack.of(material);
+            stack.unsetData(DataComponentTypes.MAX_DAMAGE);
+            stack.unsetData(DataComponentTypes.DAMAGE);
+
+            builder = ItemBuilder.fromItem(stack);
+        } else {
+            builder = ItemBuilder.fromMaterial(material);
+        }
 
         builder.amount(amount);
+        if (maxStackSize != null) {
+            builder.maxStackSize(maxStackSize);
+        }
 
         if (name != null) {
             builder.displayNameRich(preprocessor.apply(name), resolvers);
@@ -341,7 +372,7 @@ public final class ItemTemplate {
             builder.unbreakable();
         }
 
-        if (damage > 0) {
+        if (damage > 0 && !removeDurability) {
             builder.damage(damage);
         }
 
@@ -368,6 +399,8 @@ public final class ItemTemplate {
     public Builder toBuilder() {
         return new Builder(material)
             .amount(amount)
+            .maxStackSize(maxStackSize)
+            .removeDurabilityForStacking(removeDurabilityForStacking)
             .texture(texture)
             .name(name)
             .lore(lore)
@@ -387,6 +420,9 @@ public final class ItemTemplate {
 
         private Material material;
         private int amount = 1;
+        @Nullable
+        private Integer maxStackSize;
+        private boolean removeDurabilityForStacking;
         @Nullable
         private String texture;
         @Nullable
@@ -416,12 +452,35 @@ public final class ItemTemplate {
         }
 
         /**
-         * Sets the stack size (1–64).
+         * Sets the stack size (1–99).
          */
         public Builder amount(int amount) {
             Preconditions.checkArgument(amount > 0, "amount less than 1");
-            Preconditions.checkArgument(amount <= 64, "amount greater than 64");
+            Preconditions.checkArgument(amount <= ItemBuilder.MAXIMUM_STACK_SIZE,
+                "amount greater than " + ItemBuilder.MAXIMUM_STACK_SIZE
+            );
             this.amount = amount;
+            return this;
+        }
+
+        /**
+         * Sets the explicit stack limit (1–99), or {@code null} to determine it when building the item.
+         *
+         * @see ItemBuilder#maxStackSize(int)
+         */
+        public Builder maxStackSize(@Nullable Integer maxStackSize) {
+            Preconditions.checkArgument(maxStackSize == null || (maxStackSize > 0 && maxStackSize <= ItemBuilder.MAXIMUM_STACK_SIZE),
+                "max stack size must be between 1 and %s", ItemBuilder.MAXIMUM_STACK_SIZE
+            );
+            this.maxStackSize = maxStackSize;
+            return this;
+        }
+
+        /**
+         * Removes durability during item construction when the explicit stack limit exceeds one.
+         */
+        public Builder removeDurabilityForStacking(boolean removeDurabilityForStacking) {
+            this.removeDurabilityForStacking = removeDurabilityForStacking;
             return this;
         }
 

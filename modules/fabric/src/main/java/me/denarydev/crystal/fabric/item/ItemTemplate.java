@@ -7,7 +7,9 @@
  */
 package me.denarydev.crystal.fabric.item;
 
+import com.google.common.base.Preconditions;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 import org.jspecify.annotations.NullMarked;
@@ -22,13 +24,17 @@ import java.util.function.UnaryOperator;
 @NullMarked
 public final class ItemTemplate {
     private final ItemStack baseItem;
+    private final int requestedAmount;
+    private final @Nullable Integer maxStackSize;
     private final @Nullable String name;
     private final @Nullable List<String> lore;
 
-    private ItemTemplate(ItemStack item, @Nullable String name, @Nullable List<String> lore) {
-        this.baseItem = item.copy();
-        this.name = name;
-        this.lore = lore == null ? null : List.copyOf(lore);
+    private ItemTemplate(Builder builder) {
+        this.baseItem = builder.item.copy();
+        this.requestedAmount = builder.requestedAmount;
+        this.maxStackSize = builder.maxStackSize;
+        this.name = builder.name;
+        this.lore = builder.lore == null ? null : List.copyOf(builder.lore);
     }
 
     /**
@@ -38,7 +44,7 @@ public final class ItemTemplate {
      * @return the template builder.
      */
     public static Builder builder(ItemLike item) {
-        return of(new ItemStack(item)).toBuilder();
+        return new Builder(new ItemStack(item));
     }
 
     /**
@@ -48,16 +54,28 @@ public final class ItemTemplate {
      * @return the template.
      */
     public static ItemTemplate of(ItemStack item) {
-        return new ItemTemplate(item, null, null);
+        return new Builder(item).build();
     }
 
     /**
-     * Returns a copy of the base stack.
+     * Builds a copy of the base stack with its configured count and limit.
      *
      * @return the base stack copy.
      */
     public ItemStack baseItem() {
-        return this.baseItem.copy();
+        return itemBuilder().build();
+    }
+
+    /**
+     * Returns the explicit stack limit or the non-default limit of the original stack, if present.
+     */
+    public @Nullable Integer maxStackSize() {
+        if (this.maxStackSize != null) {
+            return this.maxStackSize;
+        }
+        return this.baseItem.getMaxStackSize() == this.baseItem.getItem().getDefaultMaxStackSize()
+            ? null
+            : this.baseItem.get(DataComponents.MAX_STACK_SIZE);
     }
 
     /**
@@ -94,7 +112,7 @@ public final class ItemTemplate {
      * @param resolvers    the MiniMessage tag resolvers.
      */
     public ItemStack build(UnaryOperator<String> preprocessor, TagResolver... resolvers) {
-        final ItemBuilder item = ItemBuilder.fromItem(this.baseItem);
+        final ItemBuilder item = itemBuilder();
         if (this.name != null) {
             item.displayNameRich(preprocessor.apply(this.name), resolvers);
         }
@@ -106,15 +124,33 @@ public final class ItemTemplate {
         return item.build();
     }
 
+    private ItemBuilder itemBuilder() {
+        final ItemBuilder item = ItemBuilder.fromItem(this.baseItem);
+        if (this.requestedAmount != 0) {
+            item.amount(this.requestedAmount);
+        }
+
+        if (this.maxStackSize != null) {
+            item.maxStackSize(this.maxStackSize);
+        }
+
+        return item;
+    }
+
     /**
      * Creates a builder initialized with this template's settings.
      *
      * @return the template builder.
      */
     public Builder toBuilder() {
-        return new Builder(baseItem())
+        final Builder builder = new Builder(this.baseItem.copy())
+            .maxStackSize(this.maxStackSize)
             .name(this.name)
             .lore(this.lore);
+
+        builder.requestedAmount = this.requestedAmount;
+
+        return builder;
     }
 
     /**
@@ -122,6 +158,8 @@ public final class ItemTemplate {
      */
     public static final class Builder {
         private ItemStack item;
+        private int requestedAmount;
+        private @Nullable Integer maxStackSize;
         private @Nullable String name;
         private @Nullable List<String> lore;
 
@@ -136,17 +174,29 @@ public final class ItemTemplate {
          */
         public Builder item(ItemStack item) {
             this.item = item.copy();
+            this.requestedAmount = 0;
             return this;
         }
 
         /**
-         * Sets the base stack count.
+         * Sets the base stack count (1–99).
          *
-         * @param amount the positive stack count.
-         * @throws IllegalArgumentException if the amount is less than one.
+         * @param amount the requested stack count.
          */
         public Builder amount(int amount) {
-            item = ItemBuilder.fromItem(item).amount(amount).build();
+            Preconditions.checkArgument(amount > 0 && amount <= ItemBuilder.MAXIMUM_STACK_SIZE,
+                "amount must be between 1 and %s", ItemBuilder.MAXIMUM_STACK_SIZE);
+            this.requestedAmount = amount;
+            return this;
+        }
+
+        /**
+         * Sets an explicit stack limit (1–99), or {@code null} to use the base stack's limit.
+         */
+        public Builder maxStackSize(@Nullable Integer maxStackSize) {
+            Preconditions.checkArgument(maxStackSize == null || (maxStackSize > 0 && maxStackSize <= ItemBuilder.MAXIMUM_STACK_SIZE),
+                "max stack size must be between 1 and %s", ItemBuilder.MAXIMUM_STACK_SIZE);
+            this.maxStackSize = maxStackSize;
             return this;
         }
 
@@ -174,7 +224,7 @@ public final class ItemTemplate {
          * Creates a template from the configured stack and overrides.
          */
         public ItemTemplate build() {
-            return new ItemTemplate(item, name, lore);
+            return new ItemTemplate(this);
         }
     }
 }

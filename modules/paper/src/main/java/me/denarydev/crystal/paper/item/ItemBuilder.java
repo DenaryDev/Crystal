@@ -8,6 +8,7 @@
 package me.denarydev.crystal.paper.item;
 
 import com.google.common.base.Preconditions;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import me.denarydev.crystal.paper.utils.HeadUtils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -46,8 +47,13 @@ import java.util.stream.Collectors;
  */
 public final class ItemBuilder {
 
+    /** The largest stack size Minecraft supports. */
+    public static final int MAXIMUM_STACK_SIZE = 99;
+
     @NonNull
     private ItemStack itemStack;
+    private int requestedAmount;
+    private int requestedMaxStackSize;
 
     //region Builder factory methods
 
@@ -126,16 +132,36 @@ public final class ItemBuilder {
     }
 
     /**
-     * Sets the stack size.
+     * Sets the number of items to apply when building the stack.
+     * The built stack's limit is raised to the requested amount if needed unless set explicitly via
+     * {@link #maxStackSize(int)}.
+     * <p>
+     * <b>Stacks of multiple items cannot have durability.</b>
      *
-     * @param amount the number of items (1–64).
+     * @param amount the number of items (1–99).
      */
     public ItemBuilder amount(int amount) {
         Preconditions.checkArgument(amount > 0, "amount less than 1");
-        final int maxStackSize = this.itemStack.getMaxStackSize();
-        Preconditions.checkArgument(amount <= maxStackSize, "amount greater than " + maxStackSize);
+        Preconditions.checkArgument(amount <= MAXIMUM_STACK_SIZE, "amount greater than " + MAXIMUM_STACK_SIZE);
 
-        this.itemStack.setAmount(amount);
+        this.requestedAmount = amount;
+
+        return this;
+    }
+
+    /**
+     * Sets an explicit stack limit to apply when building the item.
+     * The requested amount and durability are checked when {@link #build()} is called.
+     * <p>
+     * <b>Stacks of multiple items cannot have durability.</b>
+     *
+     * @param maxStackSize the stack limit (1–99).
+     */
+    public ItemBuilder maxStackSize(int maxStackSize) {
+        Preconditions.checkArgument(maxStackSize > 0 && maxStackSize <= MAXIMUM_STACK_SIZE,
+            "max stack size must be between 1 and %s", MAXIMUM_STACK_SIZE);
+
+        this.requestedMaxStackSize = maxStackSize;
 
         return this;
     }
@@ -704,10 +730,41 @@ public final class ItemBuilder {
 
     /**
      * Builds and returns the configured item stack.
+     *
+     * @throws IllegalStateException if the explicit stack limit is smaller than the amount,
+     *                               or exceeds 1 for a single item with durability.
      */
     @NonNull
     public ItemStack build() {
-        return this.itemStack.clone();
+        final ItemStack stack = this.itemStack.clone();
+        if (stack.isEmpty() || (this.requestedAmount == 0 && this.requestedMaxStackSize == 0)) {
+            return stack;
+        }
+
+        final int amount = this.requestedAmount == 0 ? stack.getAmount() : this.requestedAmount;
+        final boolean hasDurability = stack.hasData(DataComponentTypes.MAX_DAMAGE);
+
+        if (this.requestedMaxStackSize != 0) {
+            Preconditions.checkState(amount <= this.requestedMaxStackSize,
+                "amount %s exceeds explicit stack limit %s", amount, this.requestedMaxStackSize
+            );
+            Preconditions.checkState(this.requestedMaxStackSize == 1 || amount > 1 || !hasDurability,
+                "a single item with durability cannot have a stack limit greater than 1"
+            );
+
+            stack.editMeta(meta -> meta.setMaxStackSize(this.requestedMaxStackSize));
+        } else if (amount > stack.getMaxStackSize()) {
+            stack.editMeta(meta -> meta.setMaxStackSize(amount));
+        }
+
+        if (amount > 1 && hasDurability) {
+            stack.unsetData(DataComponentTypes.MAX_DAMAGE);
+            stack.unsetData(DataComponentTypes.DAMAGE);
+        }
+
+        stack.setAmount(amount);
+
+        return stack;
     }
 
     /**
@@ -715,7 +772,11 @@ public final class ItemBuilder {
      */
     @NonNull
     public ItemBuilder duplicate() {
-        return new ItemBuilder(this.itemStack.clone());
+        final ItemBuilder copy = new ItemBuilder(this.itemStack.clone());
+        copy.requestedAmount = this.requestedAmount;
+        copy.requestedMaxStackSize = this.requestedMaxStackSize;
+
+        return copy;
     }
 
     private static Component withoutDefaultItalic(@NonNull Component component) {

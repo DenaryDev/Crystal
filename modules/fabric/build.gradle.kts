@@ -28,6 +28,12 @@ dependencies {
     compileOnly(libs.adventure.platform.mod.shared) {
         isTransitive = false
     }
+
+    testImplementation(libs.fabric.api)
+    testRuntimeOnly(libs.adventure.minimessage)
+    testRuntimeOnly(libs.adventure.platform.mod.shared) {
+        isTransitive = false
+    }
 }
 
 extraJavaModuleInfo {
@@ -63,6 +69,10 @@ loom {
 }
 
 tasks {
+    test {
+        workingDir(layout.buildDirectory)
+    }
+
     processResources {
         val metadata = mapOf(
             "version" to project.version.toString(),

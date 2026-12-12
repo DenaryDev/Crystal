@@ -9,6 +9,7 @@ package me.denarydev.crystal.paper.utils;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
+import me.denarydev.crystal.paper.item.ItemBuilder;
 import me.denarydev.crystal.utils.LRUCache;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -55,7 +56,7 @@ public final class HeadUtils {
      * Creates a player head item stack with the given texture and quantity.
      *
      * @param texture the Base64-encoded texture value or texture hash.
-     * @param amount  the stack size (clamped to 1–64).
+     * @param amount  the stack size (clamped to 1–99).
      * @return an {@link ItemStack} with the texture applied.
      */
     public static ItemStack createHead(final String texture, final int amount) {
@@ -78,18 +79,14 @@ public final class HeadUtils {
      *
      * @param texture   the Base64-encoded texture value.
      * @param signature the Mojang signature for the texture, or {@code null} if unavailable.
-     * @param amount    the stack size (clamped to 1–64).
+     * @param amount    the stack size (clamped to 1–99).
      * @return an {@link ItemStack} with the texture applied.
      */
     public static ItemStack createHead(final String texture, @Nullable final String signature, final int amount) {
-        final ItemStack head = new ItemStack(Material.PLAYER_HEAD, Math.clamp(amount, 1, 64));
-
-        final SkullMeta meta = (SkullMeta) head.getItemMeta();
-        setTexture(meta, texture, signature);
-
-        head.setItemMeta(meta);
-
-        return head;
+        return ItemBuilder.fromMaterial(Material.PLAYER_HEAD)
+            .amount(Math.clamp(amount, 1, ItemBuilder.MAXIMUM_STACK_SIZE))
+            .editMeta(meta -> setTexture((SkullMeta) meta, texture, signature))
+            .build();
     }
 
     /**

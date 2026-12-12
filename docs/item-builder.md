@@ -44,7 +44,8 @@ ItemStack sword = ItemBuilder.fromMaterial(Material.DIAMOND_SWORD)
 |---|---|
 | `type(Material)` | Sets the item material type |
 | `texture(String)` | Sets the skin texture for a `PLAYER_HEAD` item (Base64) |
-| `amount(int)` | Sets the stack size (1–64) |
+| `amount(int)` | Sets the number of items to apply at build time (1–99) |
+| `maxStackSize(int)` | Sets an explicit stack limit to apply at build time (1–99) |
 | `displayName(Component)` | Sets the display name from an Adventure `Component` |
 | `displayNameRich(String, resolvers...)` | Sets the display name from a MiniMessage string |
 | `displayNamePlain(String)` | Sets the display name from a plain string |
@@ -54,6 +55,8 @@ ItemStack sword = ItemBuilder.fromMaterial(Material.DIAMOND_SWORD)
 | `appendLore(List<Component>)` / `appendLore(Component...)` | Appends `Component`s to the existing lore |
 | `appendLoreRich(List<String>, resolvers...)` | Appends MiniMessage lines to the existing lore |
 | `appendLorePlain(List<String>)` | Appends plain lines to the existing lore |
+
+With an explicit stack limit, `build()` throws `IllegalStateException` if the amount exceeds that limit or if a single item with durability would get a limit above 1. When no explicit limit is set, `build()` raises the item's current limit to the requested amount if needed. Stacks of multiple items lose durability.
 
 > All `Rich`/`Plain` name and lore setters silently no-op when passed `null`, leaving the current value unchanged. `displayName(Component)` and `lore(List<Component>)` remove the value instead.
 
@@ -157,7 +160,7 @@ if (!template.hasPlaceholders()) cached = template.build();
 
 | Method | Description |
 |---|---|
-| `builder(Material)` | Creates a builder; `material`, `amount`, `texture`, `name`, `lore`, `flags`, `enchants`, `unbreakable`, `damage`, `glow`, `customModelData`, `itemModel` |
+| `builder(Material)` | Creates a builder for the given material with options for `amount` (1–99), `maxStackSize` (1–99), `texture`, `name`, `lore`, `flags`, `enchants`, `unbreakable`, `damage`, `glow`, `customModelData`, and `itemModel` |
 | `of(ItemStack)` | Builds a template from an existing item |
 | `toBuilder()` | Builder pre-filled with the template's values |
 | `build(TagResolver...)` | Builds the item, parsing name and lore with MiniMessage |
@@ -165,3 +168,7 @@ if (!template.hasPlaceholders()) cached = template.build();
 | `hasPlaceholders()` | Whether the name or any lore line contains `%` |
 
 > `build(...)` goes through `ItemBuilder`, so the name and lore get the default non-italic decoration. `of(...)` strips it again, so a build/of round trip keeps the original strings.
+
+## Fabric stack counts and limits
+
+The Fabric `ItemBuilder` and `ItemTemplate.Builder` accept `amount(int)` and `maxStackSize(int)` from 1 to 99. When the current limit is too low, building raises it to the requested amount. An explicit limit must accommodate the amount. Stacks of multiple items lose durability, and a single item with durability requires a limit of 1 in the programmatic builder. [Fabric configs](configurate.md#fabric-item-serializers) remove durability whenever they specify a limit above 1.

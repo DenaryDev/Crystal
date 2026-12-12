@@ -7,10 +7,12 @@
  */
 package me.denarydev.crystal.paper.configurate.serializers;
 
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.sapphiremc.lib.configurate.BasicConfigurationNode;
 import io.sapphiremc.lib.configurate.ConfigurationNode;
 import io.sapphiremc.lib.configurate.serialize.SerializationException;
 import me.denarydev.crystal.paper.item.ItemTemplate;
+import me.denarydev.crystal.paper.utils.HeadUtils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -19,6 +21,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -340,6 +343,87 @@ public class SerializersTest {
         node.node("item", "amount").set(0);
 
         assertThrows(SerializationException.class, () -> serializer.deserialize(ItemStack.class, node.node("item")));
+
+        node.node("item", "amount").set(100);
+        assertThrows(SerializationException.class, () -> serializer.deserialize(ItemStack.class, node.node("item")));
+    }
+
+    @Test
+    public void oversizedHeadStackRoundTripsThroughConfig() throws SerializationException {
+        final String texture = "45984fcbce07000bb8cfcddd7465327b4bc1343ca755fd87f91cc85e43ef26cf";
+        final ItemStack head = HeadUtils.createHead(texture, 100);
+        final ItemStackSerializer serializer = new ItemStackSerializer();
+        final ConfigurationNode node = BasicConfigurationNode.root();
+
+        assertEquals(99, head.getAmount());
+        assertEquals(99, head.getMaxStackSize());
+        assertEquals(1, HeadUtils.createHead(texture, 0).getAmount());
+
+        serializer.serialize(ItemStack.class, head, node);
+        assertEquals(99, node.node("amount").getInt());
+        assertEquals(texture, node.node("texture").getString());
+
+        final ItemStack restored = serializer.deserialize(ItemStack.class, node);
+        assertEquals(Material.PLAYER_HEAD, restored.getType());
+        assertEquals(99, restored.getAmount());
+        assertEquals(99, restored.getMaxStackSize());
+    }
+
+    @Test
+    public void explicitStackLimitRoundTripsAndDefaultLimitIsOmitted() throws SerializationException {
+        final ItemStackSerializer serializer = new ItemStackSerializer();
+        final ConfigurationNode node = BasicConfigurationNode.root();
+        node.node("material").set("ENDER_PEARL");
+        node.node("amount").set(8);
+        node.node("max-stack-size").set(32);
+
+        final ItemStack item = serializer.deserialize(ItemStack.class, node);
+        assertEquals(8, item.getAmount());
+        assertEquals(32, item.getMaxStackSize());
+
+        final ConfigurationNode saved = BasicConfigurationNode.root();
+        serializer.serialize(ItemStack.class, item, saved);
+        assertEquals(32, saved.node("max-stack-size").getInt());
+        assertEquals(32, serializer.deserialize(ItemStack.class, saved).getMaxStackSize());
+
+        serializer.serialize(ItemStack.class, ItemStack.of(Material.ENDER_PEARL), saved);
+        assertFalse(saved.hasChild("max-stack-size"));
+        final ItemStack restoredDefault = serializer.deserialize(ItemStack.class, saved);
+        assertEquals(1, restoredDefault.getAmount());
+        assertEquals(16, restoredDefault.getMaxStackSize());
+    }
+
+    @Test
+    public void explicitStackLimitRemovesDurabilityFromASingleConfiguredTool() throws SerializationException {
+        final ItemStackSerializer serializer = new ItemStackSerializer();
+        final ConfigurationNode node = BasicConfigurationNode.root();
+        node.node("material").set("DIAMOND_PICKAXE");
+        node.node("damage").set(7);
+        node.node("max-stack-size").set(1);
+
+        final ItemStack durable = serializer.deserialize(ItemStack.class, node);
+        assertEquals(7, assertInstanceOf(Damageable.class, durable.getItemMeta()).getDamage());
+
+        node.node("max-stack-size").set(16);
+        final ItemStack item = serializer.deserialize(ItemStack.class, node);
+        assertEquals(1, item.getAmount());
+        assertEquals(16, item.getMaxStackSize());
+        assertFalse(item.hasData(DataComponentTypes.MAX_DAMAGE));
+        assertEquals(0, assertInstanceOf(Damageable.class, item.getItemMeta()).getDamage());
+
+        final ConfigurationNode saved = BasicConfigurationNode.root();
+        serializer.serialize(ItemStack.class, item, saved);
+        assertEquals(16, saved.node("max-stack-size").getInt());
+        assertFalse(saved.hasChild("damage"));
+
+        final ItemStack restored = new ItemTemplateSerializer()
+            .deserialize(ItemTemplate.class, saved)
+            .toBuilder()
+            .build()
+            .build();
+        assertEquals(1, restored.getAmount());
+        assertEquals(16, restored.getMaxStackSize());
+        assertFalse(restored.hasData(DataComponentTypes.MAX_DAMAGE));
     }
 
     @Test

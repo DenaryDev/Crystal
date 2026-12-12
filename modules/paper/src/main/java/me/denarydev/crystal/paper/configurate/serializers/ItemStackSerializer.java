@@ -32,7 +32,12 @@ public final class ItemStackSerializer implements TypeSerializer<ItemStack> {
 
     @Override
     public ItemStack deserialize(Type type, ConfigurationNode node) throws SerializationException {
-        return templates.deserialize(ItemTemplate.class, node).build();
+        final ItemTemplate template = templates.deserialize(ItemTemplate.class, node);
+        try {
+            return template.build();
+        } catch (IllegalStateException exception) {
+            throw new SerializationException(node, type, exception.getMessage(), exception);
+        }
     }
 
     @Override

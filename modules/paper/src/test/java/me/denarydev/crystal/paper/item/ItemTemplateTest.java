@@ -161,12 +161,14 @@ public class ItemTemplateTest {
     @Test
     public void toBuilder_copiesEverything() {
         final ItemTemplate original = ItemTemplate.builder(Material.STONE)
-            .amount(5).name("n").lore("l").glow(true).damage(2).build();
+            .amount(5).maxStackSize(10).name("n").lore("l").glow(true).damage(2).build();
 
         final ItemTemplate copy = original.toBuilder().name("changed").build();
 
         assertEquals("changed", copy.name());
         assertEquals(5, copy.amount());
+        assertEquals(10, copy.maxStackSize());
+        assertEquals(10, copy.build().getMaxStackSize());
         assertEquals(List.of("l"), copy.lore());
         assertEquals(Boolean.TRUE, copy.glow());
         assertEquals(2, copy.damage());
@@ -197,7 +199,7 @@ public class ItemTemplateTest {
     @Test
     public void builder_rejectsBadAmount() {
         assertThrows(IllegalArgumentException.class, () -> ItemTemplate.builder(Material.STONE).amount(0));
-        assertThrows(IllegalArgumentException.class, () -> ItemTemplate.builder(Material.STONE).amount(65));
+        assertThrows(IllegalArgumentException.class, () -> ItemTemplate.builder(Material.STONE).amount(100));
     }
 
     // --- ItemTemplateSerializer ---
@@ -240,6 +242,7 @@ public class ItemTemplateTest {
     public void serializer_roundTrips() throws SerializationException {
         final ItemTemplate original = ItemTemplate.builder(Material.PAPER)
             .amount(2)
+            .maxStackSize(16)
             .name("<red>Name")
             .lore("<gray>a")
             .flags(ItemFlag.HIDE_ATTRIBUTES)
@@ -255,6 +258,7 @@ public class ItemTemplateTest {
 
         assertEquals(original.material(), copy.material());
         assertEquals(original.amount(), copy.amount());
+        assertEquals(original.maxStackSize(), copy.maxStackSize());
         assertEquals(original.name(), copy.name());
         assertEquals(original.lore(), copy.lore());
         assertEquals(original.flags(), copy.flags());
@@ -262,6 +266,19 @@ public class ItemTemplateTest {
         assertEquals(original.damage(), copy.damage());
         assertEquals(original.glow(), copy.glow());
         assertNull(copy.texture());
+    }
+
+    @Test
+    public void serializer_rejectsInvalidStackLimits() throws SerializationException {
+        final ItemTemplateSerializer serializer = new ItemTemplateSerializer();
+        final ConfigurationNode node = BasicConfigurationNode.root();
+        node.node("material").set("ENDER_PEARL");
+        node.node("amount").set(8);
+
+        for (Number limit : List.of(0, 7, 100, -8.0, 8.5)) {
+            node.node("max-stack-size").set(limit);
+            assertThrows(SerializationException.class, () -> serializer.deserialize(ItemTemplate.class, node));
+        }
     }
 
     @Test

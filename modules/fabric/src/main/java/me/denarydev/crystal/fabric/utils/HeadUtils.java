@@ -16,6 +16,7 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
+import me.denarydev.crystal.fabric.item.ItemBuilder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.ItemStack;
@@ -53,19 +54,28 @@ public final class HeadUtils {
     }
 
     /**
+     * Creates a stack of player heads with an unsigned texture.
+     * @param texture the Base64-encoded texture value or texture hash.
+     * @param amount the stack count, clamped to 1–99.
+     * @return the textured player heads.
+     */
+    public static ItemStack createHead(String texture, int amount) {
+        return createHead(texture, null, amount);
+    }
+
+    /**
      * Creates a stack of player heads with the given texture.
      *
      * @param texture   the Base64-encoded texture value or, for unsigned textures, the texture hash.
      * @param signature the texture signature, or {@code null} for an unsigned texture.
-     * @param amount    the stack count.
+     * @param amount    the stack count, clamped to 1–99.
      * @return the textured player heads.
      */
     public static ItemStack createHead(String texture, @Nullable String signature, int amount) {
-        final ItemStack head = new ItemStack(Items.PLAYER_HEAD, amount);
-
-        setTexture(head, texture, signature);
-
-        return head;
+        return ItemBuilder.fromItem(Items.PLAYER_HEAD)
+            .amount(Math.clamp(amount, 1, ItemBuilder.MAXIMUM_STACK_SIZE))
+            .texture(texture, signature)
+            .build();
     }
 
     /**

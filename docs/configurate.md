@@ -217,6 +217,10 @@ relative-point: "128.0;70.0;-64.0"
 
 Serialized as a map of item properties. All fields except `material` are optional.
 
+The `amount` field accepts integers from 1 to 99 and defaults to 1. Set `max-stack-size` to an integer from 1 to 99 to specify a limit explicitly. It must be at least `amount`. An explicit limit greater than 1 removes durability even when `amount` is 1. Without the field, building the stack raises its limit to the requested amount if needed and removes durability from stacks of multiple items.
+
+Saving an `ItemStack` writes `max-stack-size` when its limit differs from the material's default.
+
 ```java
 @ConfigSerializable
 public final class MyConfig {
@@ -259,6 +263,10 @@ reward-item:
 custom-head:
   material: PLAYER_HEAD
   texture: "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNDU5ODRmY2JjZTA3MDAwYmI4Y2ZjZGRkNzQ2NTMyN2I0YmMxMzQzY2E3NTVmZDg3ZjkxY2M4NWU0M2VmMjZjZiJ9fX0="
+reward-pearls:
+  material: ENDER_PEARL
+  amount: 8
+  max-stack-size: 32
 ```
 R
 For player heads, use `PLAYER_HEAD` as the material and provide a `texture` (the Base64 texture ID from `textures.minecraft.net/texture/<id>`).
@@ -288,6 +296,17 @@ profile:
 ```
 
 ---
+
+## Fabric item serializers
+
+Fabric accepts `count` or `amount` from 1 to 99. Without an explicit limit, a stack that exceeds its current limit gets a limit equal to its count. The optional `max-stack-size` field takes precedence over `components.minecraft:max_stack_size`. An explicit limit greater than 1 removes durability even when the count is 1. Saving an item with a non-default stack limit writes `max-stack-size`.
+
+```yaml
+reward-pearls:
+  item: minecraft:ender_pearl
+  count: 8
+  max-stack-size: 32
+```
 
 ## NameAndLore
 

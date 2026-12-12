@@ -15,6 +15,7 @@ import io.sapphiremc.lib.configurate.ConfigurationNode;
 import io.sapphiremc.lib.configurate.serialize.SerializationException;
 import io.sapphiremc.lib.configurate.serialize.TypeSerializer;
 import me.denarydev.crystal.Crystal;
+import me.denarydev.crystal.fabric.CrystalFabric;
 import me.denarydev.crystal.fabric.item.ItemBuilder;
 import me.denarydev.crystal.fabric.item.ItemTemplate;
 import me.denarydev.crystal.fabric.utils.HeadUtils;
@@ -26,7 +27,6 @@ import net.minecraft.world.item.component.ResolvableProfile;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -50,6 +50,7 @@ public final class ItemTemplateSerializer implements TypeSerializer<ItemTemplate
     private static final String PROFILE = "minecraft:profile";
     private static final String UNBREAKABLE = "minecraft:unbreakable";
     private static final String CUSTOM_MODEL_DATA = "minecraft:custom_model_data";
+    private static final String MAX_STACK_SIZE = "minecraft:max_stack_size";
 
     private static final List<ItemField> FIELDS = List.of(
         new ItemField("damage", "minecraft:damage"),
@@ -91,6 +92,13 @@ public final class ItemTemplateSerializer implements TypeSerializer<ItemTemplate
         }
 
         final ConfigurationNode count = field(node, "count", "amount");
+        final ConfigurationNode limit = node.node("max-stack-size");
+        final Integer maxStackSize = limit.get(Integer.class);
+        if (!limit.virtual() && (maxStackSize == null || maxStackSize < 1 || maxStackSize > ItemBuilder.MAXIMUM_STACK_SIZE
+            || (limit.rawScalar() instanceof Number number && number.doubleValue() != maxStackSize))) {
+            throw new SerializationException(limit, Integer.class, "Stack limit must be between 1 and " + ItemBuilder.MAXIMUM_STACK_SIZE);
+        }
+
         final ConfigurationNode encoded = BasicConfigurationNode.root(node.options());
         encoded.node("id").raw(id);
         if (!count.virtual()) {
@@ -111,11 +119,12 @@ public final class ItemTemplateSerializer implements TypeSerializer<ItemTemplate
         final ConfigurationNode lore = node.node("lore");
         suppressConflict(name, patch, CUSTOM_NAME);
         suppressConflict(lore, patch, LORE);
+        suppressConflict(limit, patch, MAX_STACK_SIZE);
         readFields(node, patch);
 
         if (id.equals("minecraft:air") || id.equals("air")) {
-            if (!patch.childrenMap().isEmpty() || !name.virtual() || !lore.virtual() || count.getInt(1) != 1) {
-                throw new SerializationException(node, type, "An empty item cannot have a count or components");
+            if (!patch.childrenMap().isEmpty() || !name.virtual() || !lore.virtual() || count.getInt(1) != 1 || maxStackSize != null) {
+                throw new SerializationException(node, type, "An empty item cannot have a count, stack limit, or components");
             }
 
             return ItemTemplate.of(ItemStack.EMPTY);
@@ -128,7 +137,20 @@ public final class ItemTemplateSerializer implements TypeSerializer<ItemTemplate
             throw new SerializationException(node, type, "Invalid item or Minecraft data components", exception);
         }
 
+        if (maxStackSize != null) {
+            if (maxStackSize < stack.getCount()) {
+                throw new SerializationException(limit, Integer.class, "Stack limit cannot be smaller than count " + stack.getCount());
+            }
+
+            if (maxStackSize > 1) {
+                stack.remove(DataComponents.MAX_DAMAGE);
+                stack.remove(DataComponents.DAMAGE);
+            }
+        }
+
         return ItemTemplate.of(stack).toBuilder()
+            .amount(stack.getCount())
+            .maxStackSize(maxStackSize)
             .name(name.virtual() ? null : name.get(String.class))
             .lore(lore.virtual() ? null : lore.getList(String.class))
             .build();
@@ -209,6 +231,18 @@ public final class ItemTemplateSerializer implements TypeSerializer<ItemTemplate
         }
 
         final ConfigurationNode patch = encoded.node("components");
+
+        final Integer maxStackSize = stack.get(DataComponents.MAX_STACK_SIZE);
+        if (!stack.isEmpty() && maxStackSize != null
+            && (maxStackSize != stack.getItem().getDefaultMaxStackSize() || maxStackSize.equals(template.maxStackSize()))) {
+            output.node("max-stack-size").raw(maxStackSize);
+            patch.removeChild(MAX_STACK_SIZE);
+            if (maxStackSize > 1) {
+                patch.removeChild("!minecraft:max_damage");
+                patch.removeChild("!minecraft:damage");
+            }
+        }
+
         writeText(template, stack, output, patch);
         writeFields(stack, output, patch);
         if (!patch.childrenMap().isEmpty()) {
@@ -320,7 +354,9 @@ public final class ItemTemplateSerializer implements TypeSerializer<ItemTemplate
         final String unqualified = component.substring("minecraft:".length());
         for (String key : List.of(component, unqualified, "!" + component, "!" + unqualified)) {
             if (patch.removeChild(key)) {
-                Crystal.instance().logger().warn("Ignoring components.{} because item field {} takes precedence", key, field.path());
+                final Crystal crystal = Crystal.instance();
+                final Logger logger = crystal == null ? CrystalFabric.LOGGER : crystal.logger();
+                logger.warn("Ignoring components.{} because item field {} takes precedence", key, field.path());
             }
         }
     }

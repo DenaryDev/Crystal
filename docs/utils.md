@@ -119,14 +119,14 @@ Shorthand wrappers around `MiniMessage.miniMessage()` for (de)serializing Advent
 
 ### HeadUtils
 
-Creates and configures player head items from Base64 skin textures (or texture hashes), independent of `ItemBuilder`.
+Creates and configures player head items from Base64 skin textures or texture hashes. Head stacks with more than 64 items get a stack limit equal to their resulting quantity.
 
 | Method | Description |
 |---|---|
 | `createHead(String texture)` | Creates a 1-size player head item with the given texture |
-| `createHead(String texture, int amount)` | Creates a player head item stack with the given texture and amount (clamped 1–64) |
+| `createHead(String texture, int amount)` | Creates a player head stack with the given texture and amount (clamped to 1–99) |
 | `createHead(String texture, String signature)` | Creates a player head item with texture and Mojang signature |
-| `createHead(String texture, String signature, int amount)` | Full variant: texture, signature, and amount |
+| `createHead(String texture, String signature, int amount)` | Creates a player head stack with the given texture, signature, and amount (clamped to 1–99) |
 | `setTexture(SkullMeta meta, String texture)` | Applies a texture to existing skull metadata |
 | `setTexture(SkullMeta meta, String texture, String signature)` | Applies a texture and signature to existing skull metadata |
 

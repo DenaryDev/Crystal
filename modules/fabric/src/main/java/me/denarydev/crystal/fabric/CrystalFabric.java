@@ -22,8 +22,8 @@ import java.nio.file.Path;
 
 @NullMarked
 @ApiStatus.Internal
-final class CrystalFabric extends Crystal {
-    private static final Logger LOGGER = LoggerFactory.getLogger("Crystal");
+public final class CrystalFabric extends Crystal {
+    public static final Logger LOGGER = LoggerFactory.getLogger("Crystal");
 
     private final Path dataFolder = FabricLoader.getInstance().getConfigDir().resolve("crystal");
     private final FabricScheduler scheduler;

@@ -13,6 +13,7 @@ import io.sapphiremc.lib.configurate.ConfigurationNode;
 import io.sapphiremc.lib.configurate.serialize.SerializationException;
 import io.sapphiremc.lib.configurate.serialize.TypeSerializer;
 import me.denarydev.crystal.paper.item.CustomModelData;
+import me.denarydev.crystal.paper.item.ItemBuilder;
 import me.denarydev.crystal.paper.item.ItemTemplate;
 import me.denarydev.crystal.paper.utils.HeadUtils;
 import org.bukkit.Material;
@@ -43,9 +44,22 @@ public final class ItemTemplateSerializer implements TypeSerializer<ItemTemplate
         if (material == null) throw new SerializationException("Invalid ItemStack material");
 
         final int amount = node.node("amount").getInt(1);
-        if (amount < 1 || amount > 64) throw new SerializationException("Invalid ItemStack amount");
+        if (amount < 1 || amount > ItemBuilder.MAXIMUM_STACK_SIZE) throw new SerializationException("Invalid ItemStack amount");
 
         final ItemTemplate.Builder builder = ItemTemplate.builder(material).amount(amount);
+
+        if (node.hasChild("max-stack-size")) {
+            final ConfigurationNode limitNode = node.node("max-stack-size");
+            final Integer maxStackSize = limitNode.get(Integer.class);
+            if (maxStackSize == null || maxStackSize < 1 || maxStackSize > ItemBuilder.MAXIMUM_STACK_SIZE
+                || (limitNode.raw() instanceof Number number && number.doubleValue() != maxStackSize)) {
+                throw new SerializationException(limitNode, Integer.class, "Stack limit must be between 1 and " + ItemBuilder.MAXIMUM_STACK_SIZE);
+            }
+            if (maxStackSize < amount) {
+                throw new SerializationException(limitNode, Integer.class, "Stack limit cannot be smaller than amount " + amount);
+            }
+            builder.maxStackSize(maxStackSize).removeDurabilityForStacking(maxStackSize > 1);
+        }
 
         if (node.hasChild("texture")) {
             builder.texture(node.node("texture").getString());
@@ -124,7 +138,8 @@ public final class ItemTemplateSerializer implements TypeSerializer<ItemTemplate
         }
 
         node.node("material").set(template.material());
-        if (template.amount() > 1) node.node("amount").set(template.amount());
+        node.node("amount").set(template.amount() > 1 ? template.amount() : null);
+        node.node("max-stack-size").set(template.maxStackSize());
 
         final String texture = template.texture();
         if (texture != null) {

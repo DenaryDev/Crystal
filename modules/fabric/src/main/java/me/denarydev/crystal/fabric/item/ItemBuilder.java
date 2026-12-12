@@ -47,7 +47,12 @@ import java.util.stream.Collectors;
 @NullMarked
 public final class ItemBuilder {
 
+    /** The largest stack size Minecraft supports. */
+    public static final int MAXIMUM_STACK_SIZE = 99;
+
     private ItemStack itemStack;
+    private int requestedAmount;
+    private int requestedMaxStackSize;
 
     //region Builder factory methods
 
@@ -144,19 +149,30 @@ public final class ItemBuilder {
     }
 
     /**
-     * Sets the count of a nonempty stack.
+     * Sets the count to apply at build time. The stack limit is raised to that count if needed
+     * unless set explicitly via {@link #maxStackSize(int)}.
      *
-     * @param amount the positive stack count.
-     * @throws IllegalArgumentException if the count is less than one.
+     * @param amount the stack count (1–99).
      */
     public ItemBuilder amount(int amount) {
         Preconditions.checkArgument(amount > 0, "amount less than 1");
-        final int maxStackSize = this.itemStack.getMaxStackSize();
-        Preconditions.checkArgument(amount <= maxStackSize, "amount greater than " + maxStackSize);
+        Preconditions.checkArgument(amount <= MAXIMUM_STACK_SIZE, "amount greater than " + MAXIMUM_STACK_SIZE);
 
-        if (!this.itemStack.isEmpty()) {
-            this.itemStack.setCount(amount);
-        }
+        this.requestedAmount = amount;
+
+        return this;
+    }
+
+    /**
+     * Sets an explicit stack limit to apply at build time.
+     *
+     * @param maxStackSize the stack limit (1–99).
+     */
+    public ItemBuilder maxStackSize(int maxStackSize) {
+        Preconditions.checkArgument(maxStackSize > 0 && maxStackSize <= MAXIMUM_STACK_SIZE,
+            "max stack size must be between 1 and %s", MAXIMUM_STACK_SIZE);
+
+        this.requestedMaxStackSize = maxStackSize;
 
         return this;
     }
@@ -598,9 +614,39 @@ public final class ItemBuilder {
      * Returns a copy of the configured stack.
      *
      * @return the constructed stack.
+     * @throws IllegalStateException if the explicit limit is smaller than the count,
+     *                               or exceeds 1 for a single item with durability.
      */
     public ItemStack build() {
-        return this.itemStack.copy();
+        final ItemStack stack = this.itemStack.copy();
+        if (stack.isEmpty() || (this.requestedAmount == 0 && this.requestedMaxStackSize == 0)) {
+            return stack;
+        }
+
+        final int amount = this.requestedAmount == 0 ? stack.getCount() : this.requestedAmount;
+        final boolean hasDurability = stack.has(DataComponents.MAX_DAMAGE);
+
+        if (this.requestedMaxStackSize != 0) {
+            Preconditions.checkState(amount <= this.requestedMaxStackSize,
+                "amount %s exceeds explicit stack limit %s", amount, this.requestedMaxStackSize
+            );
+            Preconditions.checkState(this.requestedMaxStackSize == 1 || amount > 1 || !hasDurability,
+                "a single item with durability cannot have a stack limit greater than 1"
+            );
+
+            stack.set(DataComponents.MAX_STACK_SIZE, this.requestedMaxStackSize);
+        } else if (amount > stack.getMaxStackSize()) {
+            stack.set(DataComponents.MAX_STACK_SIZE, amount);
+        }
+
+        if (amount > 1 && hasDurability) {
+            stack.remove(DataComponents.MAX_DAMAGE);
+            stack.remove(DataComponents.DAMAGE);
+        }
+
+        stack.setCount(amount);
+
+        return stack;
     }
 
     /**
@@ -609,7 +655,11 @@ public final class ItemBuilder {
      * @return the new item builder.
      */
     public ItemBuilder duplicate() {
-        return fromItem(this.itemStack);
+        final ItemBuilder copy = fromItem(this.itemStack);
+        copy.requestedAmount = this.requestedAmount;
+        copy.requestedMaxStackSize = this.requestedMaxStackSize;
+
+        return copy;
     }
 
     //region Internal methods
