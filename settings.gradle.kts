@@ -9,7 +9,7 @@ pluginManagement {
 
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-    id("net.fabricmc.fabric-loom") version "1.18.4" apply false
+    id("net.fabricmc.fabric-loom") version "1.20-SNAPSHOT" apply false
 }
 
 apply<net.fabricmc.loom.LoomRepositoryPlugin>()

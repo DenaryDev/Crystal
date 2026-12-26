@@ -6,10 +6,10 @@ core = "1.3.0-SNAPSHOT"
 adventure = "5.2.0" # Tests only, matches the version shipped by Paper and Velocity
 
 # Fabric
-minecraft = "26.3"
-fabric-loader = "0.19.5"
-fabric-api = "0.161.0+26.3"
-adventure-platform-mod = "7.2.0"
+minecraft = "26.4.1"
+fabric-loader = "0.20.1"
+fabric-api = "0.170.1+26.4.1"
+adventure-platform-mod = "7.3.0"
 
 # Configs
 configurate = "4.3.0-DEV-SNAPSHOT" # Version from our repository with YAML comment support

@@ -7,6 +7,15 @@ base {
     archivesName = libs.versions.minecraft.map { minecraft -> "Crystal-Fabric-mc$minecraft" }
 }
 
+publishing.publications.named<MavenPublication>("maven") {
+    val projectVersion = providers.gradleProperty("projectVersion").get()
+    val minecraftVersion = libs.versions.minecraft.get()
+    val snapshotSuffix = "-SNAPSHOT"
+    val baseVersion = projectVersion.removeSuffix(snapshotSuffix)
+    val suffix = if (projectVersion.endsWith(snapshotSuffix)) snapshotSuffix else ""
+    version = "$baseVersion+$minecraftVersion$suffix"
+}
+
 val bundledRuntime = configurations.create("bundledRuntime") {
     isCanBeConsumed = false
     isCanBeDeclared = false
